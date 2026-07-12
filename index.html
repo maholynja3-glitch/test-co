@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ConnectU - Votre Réseau Social</title>
+    <!-- CDN pour Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- CDN pour FontAwesome (icônes) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <!-- CDN pour Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        /* Style simple pour cacher/montrer les sections */
+        .app-section {
+            display: none;
+        }
+        .app-section.active {
+            display: block;
+        }
+
+        /* Styles pour le logo animé du loader */
+        .loader-logo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3.5rem; /* 56px */
+            font-weight: bold;
+            color: #1877f2; /* text-blue-600 */
+        }
+
+        .loader-logo .u-style {
+            color: #f5a623; /* Orange */
+            font-size: 4.5rem; /* 72px */
+            margin-left: 8px;
+            position: relative;
+        }
+
+        @keyframes move-away {
+            0% { transform: translate(0, 0); opacity: 1; }
+            100% { transform: translate(30px, -30px); opacity: 0; }
+        }
+
+        .loader-logo .u-style i {
+            content: '';
+            position: absolute;
+            background-color: #f5a623;
+            border-radius: 2px;
+            animation: move-away 2.5s ease-out infinite;
+        }
+
+        .loader-logo .u-style i:nth-child(1) { width: 10px; height: 10px; top: 15px; right: -15px; animation-delay: 0s; }
+        .loader-logo .u-style i:nth-child(2) { width: 6px; height: 6px; top: 5px; right: -5px; animation-delay: 0.5s; }
+        .loader-logo .u-style i:nth-child(3) { width: 8px; height: 8px; top: 30px; right: -20px; animation-delay: 1s; }
+        .loader-logo .u-style i:nth-child(4) { width: 5px; height: 5px; top: 50px; right: 0px; animation-delay: 1.5s; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div id="app-loader" class="fixed inset-0 bg-gray-100 flex items-center justify-center z-50">
+        <div class="loader-logo">
+            Connect
+            <span class="u-style">
+                U
+                <i></i><i></i><i></i><i></i>
+            </span>
+        </div>
+    </div>
+
+    <div id="app-content" class="hidden">
+        <div class="container mx-auto grid grid-cols-1 md:grid-cols-12 gap-6 px-4 py-4">
+
+            <!-- COLONNE DE GAUCHE - NAVIGATION -->
+            <aside class="md:col-span-3 lg:col-span-2">
+                <div class="sticky top-4 bg-white p-4 rounded-lg shadow">
+                    <h1 class="text-2xl font-bold text-blue-600 mb-6">Connect<span style="color: #f5a623;">U</span></h1>
+                    <nav>
+                        <ul class="space-y-2">
+                            <li><a href="#" class="nav-link flex items-center p-2 rounded-lg text-blue-600 bg-blue-100" data-section="accueil"><i class="fas fa-home w-6"></i><span class="font-semibold">Accueil</span></a></li>
+                            <li><a href="#" class="nav-link flex items-center p-2 rounded-lg hover:bg-gray-200" data-section="invitations"><i class="fas fa-user-friends w-6"></i><span>Invitations</span></a></li>
+                            <li><a href="#" class="nav-link flex items-center p-2 rounded-lg hover:bg-gray-200" data-section="messages"><i class="fas fa-comments w-6"></i><span>Messages</span></a></li>
+                            <li><a href="#" class="nav-link flex items-center p-2 rounded-lg hover:bg-gray-200" data-section="videos"><i class="fas fa-video w-6"></i><span>Vidéos</span></a></li>
+                            <li><a href="#" class="nav-link flex items-center p-2 rounded-lg hover:bg-gray-200" data-section="parametres"><i class="fas fa-cog w-6"></i><span>Paramètres</span></a></li>
+                        </ul>
+                    </nav>
+                </div>
+            </aside>
+
+            <!-- COLONNE CENTRALE - CONTENU DYNAMIQUE -->
+            <main class="md:col-span-9 lg:col-span-7 space-y-6">
+
+                <!-- SECTION: ACCUEIL -->
+                <section id="section-accueil" class="app-section active">
+                    <!-- Formulaire de publication -->
+                    <div class="bg-white p-4 rounded-lg shadow">
+                        <textarea class="w-full p-2 border rounded-lg" rows="3" placeholder="Quoi de neuf ?"></textarea>
+                        <div class="flex justify-between items-center mt-2">
+                            <div>
+                                <button class="text-gray-500 hover:text-blue-600 p-2 rounded-full"><i class="fas fa-image"></i></button>
+                                <button class="text-gray-500 hover:text-blue-600 p-2 rounded-full"><i class="fas fa-link"></i></button>
+                            </div>
+                            <button class="bg-blue-600 text-white px-6 py-2 rounded-full font-semibold hover:bg-blue-700">Publier</button>
+                        </div>
+                    </div>
+                    <!-- Fil d'actualité -->
+                    <div id="feed-container" class="mt-6 space-y-6">
+                        <!-- Squelette de chargement pour le fil d'actualité -->
+                        <div class="skeleton-loader">
+                            <div class="bg-white p-4 rounded-lg shadow animate-pulse">
+                                <div class="flex items-center mb-2">
+                                    <div class="w-10 h-10 bg-gray-300 rounded-full mr-3"></div>
+                                    <div>
+                                        <div class="h-4 bg-gray-300 rounded w-24 mb-1"></div>
+                                        <div class="h-3 bg-gray-300 rounded w-16"></div>
+                                    </div>
+                                </div>
+                                <div class="h-4 bg-gray-300 rounded w-full mb-2"></div>
+                                <div class="h-4 bg-gray-300 rounded w-3/4"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION: INVITATIONS -->
+                <section id="section-invitations" class="app-section bg-white p-4 rounded-lg shadow">
+                    <h2 class="text-xl font-bold mb-4">Invitations & Amis</h2>
+                    <div class="border-b pb-4 mb-4">
+                        <h3 class="font-semibold mb-2">Invitations reçues</h3>
+                        <!-- Exemple d'invitation -->
+                        <div class="flex items-center justify-between p-2 rounded-lg hover:bg-gray-100">
+                            <p><strong>Jane Doe</strong> vous a envoyé une invitation.</p>
+                            <div>
+                                <button class="bg-blue-500 text-white px-3 py-1 rounded-lg text-sm">Accepter</button>
+                                <button class="bg-gray-300 px-3 py-1 rounded-lg text-sm">Refuser</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold mb-2">Suggestions d'amis</h3>
+                        <!-- Exemple de suggestion -->
+                        <div class="flex items-center justify-between p-2 rounded-lg hover:bg-gray-100">
+                            <p><strong>John Smith</strong></p>
+                            <button class="bg-blue-100 text-blue-600 px-3 py-1 rounded-lg text-sm font-semibold">Ajouter</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION: MESSAGES -->
+                <section id="section-messages" class="app-section bg-white rounded-lg shadow h-[70vh] flex">
+                    <!-- Colonne des contacts -->
+                    <div class="w-1/3 border-r">
+                        <div class="p-4 border-b">
+                            <h2 class="text-xl font-bold">Messages</h2>
+                        </div>
+                        <ul class="overflow-y-auto h-full">
+                            <li class="p-4 hover:bg-gray-100 cursor-pointer border-b">
+                                <p class="font-semibold">Jane Doe</p>
+                                <p class="text-sm text-gray-500 truncate">Oui, ça me semble parfait !</p>
+                            </li>
+                        </ul>
+                    </div>
+                    <!-- Fenêtre de chat -->
+                    <div class="w-2/3 flex flex-col">
+                        <div class="p-4 border-b flex items-center">
+                            <p class="font-semibold">Jane Doe</p>
+                        </div>
+                        <div class="flex-grow p-4 overflow-y-auto space-y-4">
+                            <!-- Exemple de messages -->
+                            <div class="flex justify-end"><p class="bg-blue-500 text-white p-2 rounded-lg max-w-xs">Salut !</p></div>
+                            <div class="flex justify-start"><p class="bg-gray-200 p-2 rounded-lg max-w-xs">Hey ! Comment ça va ?</p></div>
+                        </div>
+                        <div class="p-4 border-t">
+                            <input type="text" placeholder="Écrivez un message..." class="w-full p-2 border rounded-lg">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION: VIDÉOS -->
+                <section id="section-videos" class="app-section">
+                     <h2 class="text-xl font-bold mb-4">Vidéos</h2>
+                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <!-- Exemple de carte vidéo -->
+                        <div class="bg-white rounded-lg shadow overflow-hidden">
+                            <div class="bg-black flex items-center justify-center h-48">
+                                <i class="fas fa-play-circle text-white text-5xl"></i>
+                            </div>
+                            <div class="p-4">
+                                <h3 class="font-semibold">Titre de la vidéo</h3>
+                                <p class="text-sm text-gray-500">Par John Doe</p>
+                            </div>
+                        </div>
+                     </div>
+                </section>
+
+                <!-- SECTION: PARAMÈTRES -->
+                <section id="section-parametres" class="app-section bg-white p-4 rounded-lg shadow">
+                    <h2 class="text-xl font-bold mb-4">Paramètres du profil</h2>
+                    <form class="space-y-4">
+                        <div>
+                            <label class="block font-semibold">Nom d'utilisateur</label>
+                            <input type="text" value="MonUsername" class="w-full p-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block font-semibold">Biographie</label>
+                            <textarea class="w-full p-2 border rounded-lg">Ma biographie...</textarea>
+                        </div>
+                        <div>
+                            <label class="block font-semibold">URL de l'avatar</label>
+                            <input type="text" placeholder="https://.../image.png" class="w-full p-2 border rounded-lg">
+                        </div>
+                        <button type="submit" class="bg-blue-600 text-white px-6 py-2 rounded-full font-semibold">Enregistrer</button>
+                    </form>
+                    <div class="border-t mt-6 pt-6">
+                         <button id="signout-button" class="bg-red-500 hover:bg-red-600 text-white px-6 py-2 rounded-full font-semibold">Se déconnecter</button>
+                    </div>
+                </section>
+
+            </main>
+
+            <!-- COLONNE DE DROITE - WIDGETS -->
+            <aside class="hidden lg:block md:col-span-3">
+                <div class="sticky top-4 bg-white p-4 rounded-lg shadow">
+                    <h3 class="font-semibold mb-2">Contacts en ligne</h3>
+                    <!-- Exemple de contact -->
+                    <div class="flex items-center space-x-2 p-2 rounded-lg hover:bg-gray-100">
+                        <div class="w-8 h-8 bg-gray-300 rounded-full"></div>
+                        <p>Jane Doe</p>
+                    </div>
+                </div>
+            </aside>
+
+        </div>
+    </div>
+
+
+    <script>
+        // ==================================================================
+        // 1. INITIALISATION DE SUPABASE
+        // ==================================================================
+        // Remplacez par vos propres clés Supabase
+        const SUPABASE_URL = 'https://qrlbbpumaxvwlkdembzq.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFybGJicHVtYXh2d2xrZGVtYnpxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM4NzE4OTksImV4cCI6MjA5OTQ0Nzg5OX0.A1dz4YZM_pJd0V1CmYgG5WLeqap7TsLv5h_v7e0JYZU';
+
+        // Vérification simple pour s'assurer que les clés sont remplacées
+        if (SUPABASE_URL === 'YOUR_SUPABASE_URL' || SUPABASE_ANON_KEY === 'YOUR_SUPABASE_ANON_KEY') {
+            console.warn("N'oubliez pas de remplacer les clés SUPABASE_URL et SUPABASE_ANON_KEY.");
+        }
+
+        const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+
+        // ==================================================================
+        // 2. GESTION DE L'AUTHENTIFICATION ET DE LA SESSION
+        // ==================================================================
+        document.addEventListener('DOMContentLoaded', async () => {
+            const { data: { user } } = await supabase.auth.getUser();
+
+            if (!user) {
+                // Si l'utilisateur n'est pas connecté, on le redirige vers la page de connexion.
+                window.location.href = 'login.html';
+            } else {
+                // Si l'utilisateur est connecté, on affiche le contenu de l'application.
+                console.log('Utilisateur connecté:', user.email);
+                document.getElementById('app-loader').style.display = 'none';
+                document.getElementById('app-content').style.display = 'block';
+                // On charge les données initiales (par exemple, les posts)
+                await fetchPosts();
+            }
+        });
+
+        // Fonction de déconnexion
+        async function handleSignOut() {
+            const { error } = await supabase.auth.signOut();
+            if (error) {
+                console.error('Erreur lors de la déconnexion:', error);
+            } else {
+                // Redirection vers la page de connexion après la déconnexion
+                window.location.href = 'login.html';
+            }
+        }
+
+
+        // ==================================================================
+        // 3. LOGIQUE DE NAVIGATION (SINGLE PAGE APPLICATION)
+        // ==================================================================
+        const navLinks = document.querySelectorAll('.nav-link');
+        const sections = document.querySelectorAll('.app-section');
+
+        function showSection(sectionId) {
+            // On cache toutes les sections
+            sections.forEach(section => {
+                section.classList.remove('active');
+            });
+
+            // On affiche la section demandée
+            const activeSection = document.getElementById(`section-${sectionId}`);
+            if (activeSection) {
+                activeSection.classList.add('active');
+            }
+
+            // On met à jour le style du lien de navigation actif
+            navLinks.forEach(link => {
+                if (link.dataset.section === sectionId) {
+                    link.classList.add('text-blue-600', 'bg-blue-100');
+                    link.querySelector('span').classList.add('font-semibold');
+                } else {
+                    link.classList.remove('text-blue-600', 'bg-blue-100');
+                    link.querySelector('span').classList.remove('font-semibold');
+                }
+            });
+        }
+
+        // Ajout des écouteurs d'événements sur les liens de navigation
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const sectionId = e.currentTarget.dataset.section;
+                showSection(sectionId);
+            });
+        });
+
+
+        // ==================================================================
+        // 4. FONCTIONS D'INTERACTION AVEC SUPABASE (EXEMPLES)
+        // ==================================================================
+
+        /**
+         * Récupère les posts depuis la table 'posts' de Supabase
+         */
+        async function fetchPosts() {
+            console.log("Récupération des posts...");
+            const { data: posts, error } = await supabase
+                .from('posts') // Assurez-vous d'avoir une table 'posts'
+                .select(`
+                    content,
+                    created_at,
+                    profiles ( username, avatar_url )
+                `)
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                console.error("Erreur lors de la récupération des posts:", error);
+                const feedContainer = document.getElementById('feed-container');
+                feedContainer.innerHTML = `
+                    <div class="bg-white p-4 rounded-lg shadow text-center">
+                        <i class="fas fa-wifi-slash text-red-500 text-3xl mb-2"></i>
+                        <p class="font-semibold text-red-600">Vous semblez être hors ligne</p>
+                        <p class="text-gray-500 text-sm">Veuillez vérifier votre connexion internet.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const feedContainer = document.getElementById('feed-container');
+            feedContainer.innerHTML = ''; // On vide le conteneur
+
+            if (posts.length === 0) {
+                feedContainer.innerHTML = `<div class="bg-white p-4 rounded-lg shadow text-center text-gray-500">
+                    <p class="font-semibold">Le fil d'actualité est vide.</p>
+                    <p>Aucun utilisateur n'a encore publié. Soyez le premier !</p>
+                </div>`;
+                return;
+            }
+
+            posts.forEach(post => {
+                const postElement = document.createElement('div');
+                postElement.className = 'bg-white p-4 rounded-lg shadow';
+                postElement.innerHTML = `
+                    <div class="flex items-center mb-2">
+                        <img src="${post.profiles.avatar_url || 'https://via.placeholder.com/40'}" alt="avatar" class="w-10 h-10 rounded-full mr-3">
+                        <div>
+                            <p class="font-semibold">${post.profiles.username || 'Utilisateur anonyme'}</p>
+                            <p class="text-sm text-gray-500">${new Date(post.created_at).toLocaleString()}</p>
+                        </div>
+                    </div>
+                    <p>${post.content}</p>
+                    <!-- Zone pour les boutons Like/Commentaire -->
+                `;
+                feedContainer.appendChild(postElement);
+            });
+        }
+
+        /**
+         * Crée un nouveau post
+         */
+        async function createPost(content) {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) return;
+
+            const { error } = await supabase
+                .from('posts')
+                .insert([{ content: content, user_id: user.id }]);
+
+            if (error) {
+                console.error("Erreur lors de la création du post:", error);
+            } else {
+                console.log("Post créé avec succès !");
+                // Idéalement, on ne recharge pas tout, mais pour l'exemple c'est simple
+                fetchPosts(); 
+            }
+        }
+
+        /**
+         * Met à jour le profil de l'utilisateur
+         */
+        async function updateProfile(username, bio, avatarUrl) {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) return;
+
+            const { error } = await supabase
+                .from('profiles')
+                .update({ username: username, bio: bio, avatar_url: avatarUrl })
+                .eq('id', user.id);
+
+            if (error) {
+                console.error("Erreur lors de la mise à jour du profil:", error);
+            } else {
+                alert("Profil mis à jour !");
+            }
+        }
+
+
+        // ==================================================================
+        // 5. GESTION DES ÉVÉNEMENTS DE L'INTERFACE
+        // ==================================================================
+        const signoutButton = document.getElementById('signout-button');
+        if (signoutButton) {
+            signoutButton.addEventListener('click', handleSignOut);
+        }
+
+
+        // ==================================================================
+        // 6. EXEMPLE DE REALTIME (ÉCOUTE DES NOUVEAUX POSTS)
+        // ==================================================================
+        /*
+        supabase.channel('public:posts')
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'posts' }, payload => {
+                console.log('Nouveau post détecté !', payload.new);
+                // Ici, vous pourriez ajouter le nouveau post en haut du fil d'actualité
+                // sans avoir à tout recharger avec fetchPosts().
+            })
+            .subscribe();
+        */
+
+    </script>
+
+</body>
+</html>
